@@ -28,17 +28,14 @@ async def cmd_start(
     if not user.has_location:
         await state.set_state(BotStates.waiting_city)
         await message.answer(
-            "👋 <b>Привет! Я подскажу, как одеться по погоде.</b>\n\n"
-            "Напиши свой город (например: <i>Берлин</i>) или отправь геолокацию кнопкой ниже:",
+            "👋 <b>Привет!</b> Напиши свой город или отправь геолокацию кнопкой ниже:",
             reply_markup=location_request_kb(),
         )
         return
 
     city = html.escape(user.city_name or "твой город")
     await message.answer(
-        f"👋 <b>Привет!</b> Город: <b>{city}</b>.\n"
-        "Жми <b>🌤 Сегодня</b> за прогнозом или <b>⚙️ Настройки</b>, чтобы настроить "
-        "утреннюю рассылку и гардероб.",
+        f"👋 <b>{city}</b>. Жми <b>🌤 Сегодня</b> или <b>⚙️ Настройки</b>.",
         reply_markup=main_reply_kb(),
     )
 
@@ -47,11 +44,9 @@ async def cmd_start(
 async def cmd_help(message: Message, state: FSMContext) -> None:
     await state.clear()
     await message.answer(
-        "🧭 <b>Короткая справка:</b>\n\n"
-        "• <b>🌤 Сегодня / 📅 Завтра</b> — погода и одежда\n"
-        "• <b>⚙️ Настройки</b> — город, утренняя рассылка и гардероб\n"
-        "• Любой вопрос текстом (например: <i>«в ветровке вечером не замёрзну?»</i>) "
-        "— отвечу по сегодняшней погоде",
+        "• <b>🌤 Сегодня / 📅 Завтра</b> — карточка погоды и одежды\n"
+        "• <b>⚙️ Настройки</b> — город, утренняя рассылка, гардероб\n"
+        "• Можно просто спросить текстом: <i>«в ветровке вечером не замёрзну?»</i>",
         reply_markup=main_reply_kb(),
     )
 

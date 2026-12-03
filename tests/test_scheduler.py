@@ -63,13 +63,14 @@ async def test_scheduler_timezone_matching_and_deduplication(tmp_path: Path) -> 
             # 06:30 UTC -> 07:30 in Berlin, 15:30 in Tokyo -> only Berlin user receives
             sent_berlin = await scheduler.tick(datetime(2026, 11, 23, 6, 30, tzinfo=UTC))
             assert sent_berlin == 1
-            assert bot.send_message.await_count == 1
-            assert bot.send_message.await_args.kwargs["chat_id"] == 1
+            assert bot.send_photo.await_count == 1
+            assert bot.send_photo.await_args.kwargs["chat_id"] == 1
+            assert "<blockquote expandable>" in bot.send_photo.await_args.kwargs["caption"]
 
             # Second tick in the same minute must NOT double-send
             sent_dup = await scheduler.tick(datetime(2026, 11, 23, 6, 30, 40, tzinfo=UTC))
             assert sent_dup == 0
-            assert bot.send_message.await_count == 1
+            assert bot.send_photo.await_count == 1
 
             # 22:30 UTC on Sunday Nov 22 -> 07:30 Monday Nov 23 in Tokyo -> Tokyo user receives
             weather_client.fetch_forecast = AsyncMock(
@@ -77,7 +78,7 @@ async def test_scheduler_timezone_matching_and_deduplication(tmp_path: Path) -> 
             )
             sent_tokyo = await scheduler.tick(datetime(2026, 11, 22, 22, 30, tzinfo=UTC))
             assert sent_tokyo == 1
-            assert bot.send_message.await_count == 2
-            assert bot.send_message.await_args.kwargs["chat_id"] == 2
+            assert bot.send_photo.await_count == 2
+            assert bot.send_photo.await_args.kwargs["chat_id"] == 2
     finally:
         await repo.close()

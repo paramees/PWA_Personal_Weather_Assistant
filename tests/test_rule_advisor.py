@@ -75,7 +75,8 @@ def test_rule_advisor_freezing_vs_hot_bands() -> None:
 
     cold_advice = advisor.advise(_make_summary(feels_min=-15, feels_max=-8, feels_avg=-12), user)
     assert cold_advice.source == "rules"
-    assert "пуховик" in cold_advice.outerwear.lower()
+    assert "зимняя куртка" in cold_advice.outerwear.lower()
+    assert "подштанники" in cold_advice.bottom.lower()
     assert any("перчатки" in item.lower() for item in cold_advice.accessories)
 
     hot_advice = advisor.advise(_make_summary(feels_min=22, feels_max=29, feels_avg=26), user)
@@ -94,9 +95,8 @@ def test_comfort_offset_shifts_outfit_recommendation() -> None:
     warm_advice = advisor.advise(summary, warm_user)
 
     assert chilly_advice.outerwear != warm_advice.outerwear
-    outer_lower = chilly_advice.outerwear.lower()
-    assert "ветровка" in outer_lower or "тренч" in outer_lower
-    assert "не требуется" in warm_advice.outerwear.lower()
+    assert "куртка" in chilly_advice.outerwear.lower()
+    assert "не нужна" in warm_advice.outerwear.lower()
 
 
 def test_rain_and_high_uv_modifiers() -> None:
@@ -115,7 +115,7 @@ def test_rain_and_high_uv_modifiers() -> None:
 
     assert any("зонт" in item.lower() and "15:00–17:00" in item for item in advice.accessories)
     assert any("очки" in item.lower() or "spf" in item.lower() for item in advice.accessories)
-    assert "без замши" in advice.footwear.lower()
+    assert "непромокаем" in advice.footwear.lower()
     assert "дождевик" in advice.outerwear.lower()
 
 

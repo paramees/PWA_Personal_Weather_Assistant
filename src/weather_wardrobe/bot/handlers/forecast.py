@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 from datetime import datetime, timedelta
@@ -10,7 +11,7 @@ from aiogram.enums import ChatAction
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, InputMediaPhoto, Message
 from httpx import HTTPError
 
 from weather_wardrobe.bot.keyboards import forecast_inline_kb, location_request_kb, main_reply_kb
@@ -18,7 +19,11 @@ from weather_wardrobe.bot.states import BotStates
 from weather_wardrobe.config import Settings
 from weather_wardrobe.db.repository import Repository
 from weather_wardrobe.services.ai_advisor import HybridOutfitAdvisor
-from weather_wardrobe.services.formatter import format_forecast_message
+from weather_wardrobe.services.card_renderer import render_forecast_card
+from weather_wardrobe.services.formatter import (
+    format_forecast_caption,
+    format_forecast_message,
+)
 from weather_wardrobe.services.open_meteo import OpenMeteoClient
 from weather_wardrobe.services.weather_analyzer import analyze_day
 
@@ -41,10 +46,10 @@ async def _build_forecast_payload(
     advisor: HybridOutfitAdvisor,
     *,
     is_tomorrow: bool,
-) -> tuple[str | None, str]:
+) -> tuple[bytes | None, str | None, str | None, str]:
     user = await repo.get_or_create_user(user_id)
     if not user.has_location:
-        return None, "no_location"
+        return None, None, None, "no_location"
 
     assert user.latitude is not None and user.longitude is not None
     tz_name, points = await weather_client.fetch_forecast(
@@ -66,8 +71,21 @@ async def _build_forecast_payload(
     )
     recent_feedback = await repo.get_recent_feedback(user_id, limit=5)
     advice = await advisor.advise(summary, user, recent_feedback)
-    text = format_forecast_message(summary, advice, is_tomorrow=is_tomorrow)
-    return text, "ok"
+
+    fallback_text = format_forecast_message(summary, advice, is_tomorrow=is_tomorrow)
+    caption = format_forecast_caption(summary, advice, is_tomorrow=is_tomorrow)
+    card_png: bytes | None = None
+    try:
+        card_png = await asyncio.to_thread(
+            render_forecast_card,
+            summary,
+            advice,
+            is_tomorrow=is_tomorrow,
+        )
+    except Exception:
+        logger.exception("Failed to render forecast card PNG; falling back to text.")
+
+    return card_png, caption, fallback_text, "ok"
 
 
 async def _send_forecast_message(
@@ -86,7 +104,7 @@ async def _send_forecast_message(
         await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
 
     try:
-        text, status = await _build_forecast_payload(
+        card_png, caption, fallback_text, status = await _build_forecast_payload(
             message.from_user.id,
             repo,
             weather_client,
@@ -101,7 +119,7 @@ async def _send_forecast_message(
         )
         return
 
-    if status == "no_location" or text is None:
+    if status == "no_location" or fallback_text is None:
         await state.set_state(BotStates.waiting_city)
         await message.answer(
             "📍 Сначала укажи свой город — напиши название или отправь геолокацию:",
@@ -109,7 +127,15 @@ async def _send_forecast_message(
         )
         return
 
-    await message.answer(text, reply_markup=forecast_inline_kb(is_tomorrow=is_tomorrow))
+    kb = forecast_inline_kb(is_tomorrow=is_tomorrow)
+    if card_png is not None:
+        await message.answer_photo(
+            photo=BufferedInputFile(card_png, filename="forecast.png"),
+            caption=caption,
+            reply_markup=kb,
+        )
+    else:
+        await message.answer(fallback_text, reply_markup=kb)
 
 
 @router.message(Command("today"), StateFilter("*"))
@@ -163,7 +189,7 @@ async def cb_forecast_switch_or_refresh(
 
     is_tomorrow = callback.data in {"fc:tomorrow", "fc:refresh:1"}
     try:
-        text, status = await _build_forecast_payload(
+        card_png, caption, fallback_text, status = await _build_forecast_payload(
             callback.from_user.id,
             repo,
             weather_client,
@@ -175,15 +201,31 @@ async def cb_forecast_switch_or_refresh(
         await callback.answer("Ошибка загрузки прогноза 😔", show_alert=True)
         return
 
-    if status == "no_location" or text is None:
+    if status == "no_location" or fallback_text is None:
         await callback.answer("Сначала выбери город в /settings", show_alert=True)
         return
 
+    kb = forecast_inline_kb(is_tomorrow=is_tomorrow)
     try:
-        await callback.message.edit_text(
-            text,
-            reply_markup=forecast_inline_kb(is_tomorrow=is_tomorrow),
-        )
+        if card_png is not None:
+            if callback.message.photo:
+                await callback.message.edit_media(
+                    media=InputMediaPhoto(
+                        media=BufferedInputFile(card_png, filename="forecast.png"),
+                        caption=caption,
+                    ),
+                    reply_markup=kb,
+                )
+            else:
+                await callback.message.answer_photo(
+                    photo=BufferedInputFile(card_png, filename="forecast.png"),
+                    caption=caption,
+                    reply_markup=kb,
+                )
+        elif callback.message.photo:
+            await callback.message.answer(fallback_text, reply_markup=kb)
+        else:
+            await callback.message.edit_text(fallback_text, reply_markup=kb)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc).lower():
             logger.warning("Could not edit forecast message: %s", exc)

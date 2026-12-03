@@ -109,27 +109,21 @@ async def _build_advanced_view(
 def _render_wardrobe_text(wardrobe_text: str) -> str:
     if wardrobe_text.strip():
         escaped = html.escape(wardrobe_text.strip())
-        body = f"<b>Сейчас в твоём списке:</b>\n<blockquote>{escaped}</blockquote>"
+        body = f"<b>Твои вещи:</b>\n<blockquote>{escaped}</blockquote>"
     else:
         body = (
-            "Пока список пуст. Добавь свои реальные куртки, обувь и головные уборы, "
-            "чтобы ИИ советовал конкретно вещи из твоего шкафа."
+            "Гардероб не заполнен — сейчас советую простыми категориями по теплу "
+            "(зимняя куртка, тёплая кофта, штаны с подштанниками и т.д.).\n\n"
+            "Если хочешь, чтобы советовал твои конкретные вещи, добавь их списком."
         )
-    return (
-        "🧥 <b>Мой гардероб</b>\n\n"
-        f"{body}\n\n"
-        "<i>Пример: «Тонкая ветровка, чёрное пальто, тёплый пуховик, "
-        "кожаные кроссовки, замшевые ботинки, худи».</i>"
-    )
+    return f"🧥 <b>Гардероб</b>\n\n{body}"
 
 
 def _render_day_text(weekday: int, enabled: bool, send_time: str) -> str:
     status = "Включена ✅" if enabled else "Выключена ⚪"
     return (
-        f"🗓 <b>{WEEKDAY_FULL[weekday]}</b>\n\n"
-        f"• Статус: <b>{status}</b>\n"
-        f"• Время отправки: <b>{send_time}</b>\n\n"
-        "Выбери готовое время или введи своё в формате <code>ЧЧ:ММ</code>:"
+        f"🗓 <b>{WEEKDAY_FULL[weekday]}</b> · {status} · <b>{send_time}</b>\n"
+        "Выбери время или введи своё (<code>ЧЧ:ММ</code>):"
     )
 
 
@@ -500,11 +494,8 @@ async def cb_settings_comfort(callback: CallbackQuery, repo: Repository) -> None
     label = html.escape(format_comfort_label(user.comfort_offset))
     await _safe_edit(
         callback.message,
-        "🌡 <b>Настройка термокомфорта</b>\n\n"
-        f"Текущая поправка: <b>{label}</b>\n\n"
-        "• Отрицательное значение (<code>-1</code>, <code>-3</code>) — если быстро мёрзнешь "
-        "(буду советовать одеваться теплее).\n"
-        "• Положительное (<code>+1</code>, <code>+3</code>) — если тебе обычно жарко.",
+        f"🌡 <b>Термокомфорт:</b> {label}\n"
+        "Минус — если быстро мёрзнешь, плюс — если обычно жарко.",
         comfort_kb(user.comfort_offset),
     )
     await callback.answer()
@@ -520,11 +511,8 @@ async def cb_comfort_set(callback: CallbackQuery, repo: Repository) -> None:
     label = html.escape(format_comfort_label(updated))
     await _safe_edit(
         callback.message,
-        "🌡 <b>Настройка термокомфорта</b>\n\n"
-        f"Текущая поправка: <b>{label}</b>\n\n"
-        "• Отрицательное значение (<code>-1</code>, <code>-3</code>) — если быстро мёрзнешь "
-        "(буду советовать одеваться теплее).\n"
-        "• Положительное (<code>+1</code>, <code>+3</code>) — если тебе обычно жарко.",
+        f"🌡 <b>Термокомфорт:</b> {label}\n"
+        "Минус — если быстро мёрзнешь, плюс — если обычно жарко.",
         comfort_kb(updated),
     )
     await callback.answer(f"Установлено: {updated:+d}°C")
@@ -630,9 +618,8 @@ async def cb_wardrobe_edit(callback: CallbackQuery, state: FSMContext) -> None:
         return
     await state.set_state(BotStates.waiting_wardrobe)
     await callback.message.answer(
-        "🧥 Отправь одним сообщением список своей верхней одежды, обуви и тёплых вещей.\n\n"
-        "<i>Например: «Тонкая чёрная ветровка, бежевый тренч, зимний пуховик, "
-        "кожаные белые кеды, замшевые челси, толстовка, джинсы».</i>",
+        "🧥 Напиши одним сообщением свои куртки, кофты и обувь.\n"
+        "<i>Например: «Зимний пуховик, ветровка, тёплая худи, зимние ботинки, кроссовки».</i>",
         reply_markup=cancel_reply_kb(),
     )
     await callback.answer()

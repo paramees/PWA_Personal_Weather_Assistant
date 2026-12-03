@@ -10,7 +10,7 @@ It is designed to run **24/7 for free** on Oracle Cloud Free Tier (Docker Compos
 
 ## ✨ Features
 
-- **Today & tomorrow forecasts (`🌤 Today`, `📅 Tomorrow`)**: three main buttons, morning/day/evening breakdown, and short, scannable cards.
+- **Visual weather card + expandable spoiler**: morning and on-demand forecasts (`🌤 Today`, `📅 Tomorrow`) arrive as a crisp PNG card with huge fonts, dynamic weather gradients, and a collapsed `<blockquote expandable>` caption underneath for details.
 - **Morning delivery schedule**: set a different send time for each weekday, switch individual days off, or turn on a weekday/daily preset in one tap right after setting your city.
 - **Smart location**: search by city name via Open-Meteo geocoding or send a Telegram location pin (with Nominatim reverse geocoding). The IANA timezone is detected automatically.
 - **Personal thermal comfort**: an offset from `-5°C` to `+5°C`, tuned by the `🥶 Cold` / `👍 Ok` / `🥵 Warm` buttons under each forecast.
@@ -181,7 +181,8 @@ The test suite uses mocked HTTP (`httpx.MockTransport`) and covers the weather a
 │   │   ├── weather_analyzer.py        # day slots and deterministic alerts
 │   │   ├── rule_advisor.py            # standalone rule-based outfit advisor
 │   │   ├── ai_advisor.py              # LLM advisor, guardrails, failover, Q&A
-│   │   ├── formatter.py               # compact HTML messages
+│   │   ├── card_renderer.py           # Pillow PNG weather card renderer
+│   │   ├── formatter.py               # expandable spoiler captions & HTML text
 │   │   └── scheduler.py               # timezone-aware per-minute scheduler
 │   └── bot/                           # keyboards, FSM states, middleware, handlers
 └── tests/                             # pytest suite

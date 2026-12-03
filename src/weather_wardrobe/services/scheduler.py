@@ -1,17 +1,23 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import Bot
+from aiogram.types import BufferedInputFile
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from weather_wardrobe.bot.keyboards import forecast_inline_kb
 from weather_wardrobe.db.repository import Repository
 from weather_wardrobe.services.ai_advisor import HybridOutfitAdvisor
-from weather_wardrobe.services.formatter import format_forecast_message
+from weather_wardrobe.services.card_renderer import render_forecast_card
+from weather_wardrobe.services.formatter import (
+    format_forecast_caption,
+    format_forecast_message,
+)
 from weather_wardrobe.services.open_meteo import OpenMeteoClient
 from weather_wardrobe.services.weather_analyzer import analyze_day
 
@@ -97,17 +103,37 @@ class ForecastScheduler:
                 )
                 recent_feedback = await self.repo.get_recent_feedback(user.user_id, limit=5)
                 advice = await self.advisor.advise(summary, user, recent_feedback)
-                text = format_forecast_message(
-                    summary,
-                    advice,
-                    is_tomorrow=False,
-                )
 
-                await self.bot.send_message(
-                    chat_id=user.user_id,
-                    text=text,
-                    reply_markup=forecast_inline_kb(is_tomorrow=False),
-                )
+                kb = forecast_inline_kb(is_tomorrow=False)
+                card_png: bytes | None = None
+                try:
+                    card_png = await asyncio.to_thread(
+                        render_forecast_card,
+                        summary,
+                        advice,
+                        is_tomorrow=False,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Failed to render scheduled card PNG for user=%s; falling back to text.",
+                        user.user_id,
+                    )
+
+                if card_png is not None:
+                    caption = format_forecast_caption(summary, advice, is_tomorrow=False)
+                    await self.bot.send_photo(
+                        chat_id=user.user_id,
+                        photo=BufferedInputFile(card_png, filename="forecast.png"),
+                        caption=caption,
+                        reply_markup=kb,
+                    )
+                else:
+                    text = format_forecast_message(summary, advice, is_tomorrow=False)
+                    await self.bot.send_message(
+                        chat_id=user.user_id,
+                        text=text,
+                        reply_markup=kb,
+                    )
                 sent_count += 1
                 logger.info(
                     "Sent scheduled forecast to user=%s at %s (%s)",

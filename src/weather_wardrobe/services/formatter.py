@@ -148,6 +148,63 @@ def format_forecast_message(
     return "\n".join(lines)
 
 
+def format_forecast_caption(
+    summary: DayWeatherSummary,
+    advice: OutfitAdvice,
+    is_tomorrow: bool = False,
+) -> str:
+    """Render detailed forecast breakdown inside a collapsed Telegram expandable blockquote."""
+    short_city = html.escape(_short_place(summary.city_name))
+    weekday_name = WEEKDAY_SHORT[summary.target_date.weekday()]
+    date_str = summary.target_date.strftime("%d.%m")
+    tomorrow_tag = " (завтра)" if is_tomorrow else ""
+
+    m, d, e = summary.morning, summary.day, summary.evening
+    if advice.outerwear.lower().startswith(("не нуж", "днём не треб")):
+        top_text = html.escape(advice.top)
+    else:
+        top_text = f"{html.escape(advice.outerwear)} + {html.escape(advice.top)}"
+
+    details: list[str] = [
+        f"<b>Подробнее · {short_city}, {weekday_name} {date_str}{tomorrow_tag}</b>",
+        "",
+        _format_slot_line(m),
+        _format_slot_line(d),
+        _format_slot_line(e),
+        "",
+        (
+            f"💨 Ветер до {summary.max_wind_ms:.0f} м/с "
+            f"(порывы {summary.max_gusts_ms:.0f} м/с) · 💧 {summary.avg_humidity}%"
+        ),
+    ]
+    if summary.alerts.rain_window:
+        details.append(
+            f"🌧 Дождь: {html.escape(summary.alerts.rain_window)} "
+            f"(до {summary.max_precip_prob}%)"
+        )
+
+    details.extend(
+        [
+            "",
+            f"• <b>Верх:</b> {top_text}",
+            f"• <b>Низ:</b> {html.escape(advice.bottom)}",
+            f"• <b>Обувь:</b> {html.escape(advice.footwear)}",
+        ]
+    )
+    if advice.accessories:
+        acc_str = ", ".join(html.escape(item) for item in advice.accessories)
+        details.append(f"• <b>С собой:</b> {acc_str}")
+
+    details.append("")
+    details.append(f"💡 <i>{html.escape(advice.pro_tip)}</i>")
+
+    body = "\n".join(details)
+    # Telegram photo caption limit is 1024 chars; keep a safe margin.
+    if len(body) > 950:
+        body = body[:947].rstrip() + "..."
+    return f"<blockquote expandable>{body}</blockquote>"
+
+
 def format_settings_summary(
     user: UserProfile,
     schedules: list[DaySchedule],

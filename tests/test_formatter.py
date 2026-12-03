@@ -12,6 +12,7 @@ from weather_wardrobe.models import (
 )
 from weather_wardrobe.services.formatter import (
     format_advanced_settings_summary,
+    format_forecast_caption,
     format_forecast_message,
     format_schedule_brief,
     format_settings_summary,
@@ -94,6 +95,14 @@ def test_format_forecast_compact_escapes_html_and_renders_sections() -> None:
 
     tomorrow_msg = format_forecast_message(summary, advice, is_tomorrow=True)
     assert "(завтра)" in tomorrow_msg
+
+    caption = format_forecast_caption(summary, advice, is_tomorrow=False)
+    assert caption.startswith("<blockquote expandable>")
+    assert caption.endswith("</blockquote>")
+    assert len(caption) <= 1024
+    assert "Berlin &lt;Test &amp; Co&gt;" in caption
+    assert "Ветер до 10 м/с" in caption
+    assert "Дождь: 14:00–16:00" in caption
 
 
 def test_format_schedule_brief() -> None:
